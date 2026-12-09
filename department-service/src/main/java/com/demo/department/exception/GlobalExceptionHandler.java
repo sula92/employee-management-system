@@ -1,8 +1,13 @@
 package com.demo.department.exception;
 
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import io.github.resilience4j.bulkhead.BulkheadFullException;
+import io.github.resilience4j.ratelimiter.RequestNotPermitted;
+import java.util.concurrent.TimeoutException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.core.task.TaskRejectedException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -10,8 +15,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.client.HttpClientErrorException;
-import org.springframework.web.client.HttpServerErrorException;
-import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.data.core.PropertyReferenceException;
@@ -51,7 +55,8 @@ public class GlobalExceptionHandler {
         return problem(HttpStatus.CONFLICT, "The operation conflicts with existing or concurrently modified data");
     }
 
-    @ExceptionHandler({DownstreamUnavailableException.class, HttpServerErrorException.class, ResourceAccessException.class})
+    @ExceptionHandler({DownstreamUnavailableException.class, CallNotPermittedException.class, RestClientException.class,
+            BulkheadFullException.class, TaskRejectedException.class, TimeoutException.class})
     ProblemDetail unavailable(Exception ex) {
         log.warn("Downstream service unavailable: {}", ex.getClass().getSimpleName());
         return problem(HttpStatus.SERVICE_UNAVAILABLE, "A required service is unavailable");
@@ -61,6 +66,12 @@ public class GlobalExceptionHandler {
     ProblemDetail clientError(HttpClientErrorException ex) {
         log.warn("Downstream service rejected request with status {}", ex.getStatusCode());
         return problem(HttpStatus.BAD_REQUEST, "A downstream service rejected the request");
+    }
+
+    @ExceptionHandler(RequestNotPermitted.class)
+    ProblemDetail rateLimited(RequestNotPermitted ex) {
+        log.warn("Employee lookup rate limit exceeded"); // Log rejection without exposing request data.
+        return problem(HttpStatus.TOO_MANY_REQUESTS, "Employee lookup rate limit exceeded"); // Report overload explicitly.
     }
 
     @ExceptionHandler(Exception.class)

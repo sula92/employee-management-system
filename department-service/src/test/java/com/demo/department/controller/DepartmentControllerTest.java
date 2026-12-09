@@ -14,6 +14,7 @@ import com.demo.department.dto.response.DepartmentResponseDTO;
 import com.demo.department.dto.response.EmployeePageResponseDTO;
 import com.demo.department.dto.response.EmployeeResponseDTO;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -63,9 +64,11 @@ class DepartmentControllerTest {
         var pageable = PageRequest.of(1, 2, Sort.by(Sort.Direction.DESC, "lastName"));
         var employee = new EmployeeResponseDTO(7L, "Jane", "Doe", "jane@example.test", null, null, 1L, null, null);
         when(departments.getEmployeesByDepartmentId(1L, pageable))
-                .thenReturn(new EmployeePageResponseDTO(List.of(employee), 1, 2, 3L, 2, 1, false, true, false));
-        mvc.perform(get("/api/departments/1/employees").param("page", "1").param("size", "2")
-                        .param("sort", "lastName,desc"))
+                .thenReturn(CompletableFuture.completedFuture(
+                        new EmployeePageResponseDTO(List.of(employee), 1, 2, 3L, 2, 1, false, true, false)));
+        var result = mvc.perform(get("/api/departments/1/employees").param("page", "1").param("size", "2")
+                        .param("sort", "lastName,desc")).andExpect(request().asyncStarted()).andReturn();
+        mvc.perform(asyncDispatch(result))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.content[0].id").value(7))
                 .andExpect(jsonPath("$.content[0].departmentId").value(1))
                 .andExpect(jsonPath("$.number").value(1)).andExpect(jsonPath("$.totalElements").value(3));
@@ -77,8 +80,10 @@ class DepartmentControllerTest {
         when(departments.getEmployeesByDepartmentId(eq(99L), any()))
                 .thenThrow(new ResourceNotFoundException("Department not found: 99"));
         when(departments.getEmployeesByDepartmentId(eq(1L), any()))
-                .thenThrow(new DownstreamUnavailableException("Employee lookup unavailable", new RuntimeException()));
+                .thenReturn(CompletableFuture.failedFuture(
+                        new DownstreamUnavailableException("Employee lookup unavailable", new RuntimeException())));
         mvc.perform(get("/api/departments/99/employees")).andExpect(status().isNotFound());
-        mvc.perform(get("/api/departments/1/employees")).andExpect(status().isServiceUnavailable());
+        var result = mvc.perform(get("/api/departments/1/employees")).andExpect(request().asyncStarted()).andReturn();
+        mvc.perform(asyncDispatch(result)).andExpect(status().isServiceUnavailable());
     }
 }

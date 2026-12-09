@@ -5,6 +5,7 @@ import com.demo.department.dto.response.DepartmentResponseDTO;
 import com.demo.department.dto.response.EmployeePageResponseDTO;
 import com.demo.department.service.DepartmentService;
 import jakarta.validation.Valid;
+import java.util.concurrent.CompletionStage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -43,10 +44,10 @@ public class DepartmentController {
     }
 
     @GetMapping("/{id}/employees")
-    public EmployeePageResponseDTO employees(@PathVariable Long id,
+    public CompletionStage<EmployeePageResponseDTO> employees(@PathVariable Long id,
             @PageableDefault(size = 20, sort = "id") Pageable pageable) {
-        log.info("GET /api/departments/{}/employees", id);
-        return departments.getEmployeesByDepartmentId(id, pageable);
+        log.info("GET /api/departments/{}/employees", id); // Record the incoming department lookup.
+        return departments.getEmployeesByDepartmentId(id, pageable); // Spring MVC completes the response asynchronously.
     }
 
     @PutMapping("/{id}")

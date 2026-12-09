@@ -17,6 +17,7 @@ import com.demo.department.repository.DepartmentRepository;
 import com.demo.department.service.impl.DepartmentServiceImpl;
 import java.util.Optional;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.modelmapper.ModelMapper;
@@ -74,8 +75,8 @@ class DepartmentServiceImplTest {
         var pageable = PageRequest.of(1, 5);
         var page = new EmployeePageResponseDTO(List.of(), 1, 5, 0L, 0, 0, false, true, true);
         when(repository.findById(1L)).thenReturn(Optional.of(new Department()));
-        when(lookup.findByDepartment(1L, pageable)).thenReturn(page);
-        assertSame(page, service.getEmployeesByDepartmentId(1L, pageable));
+        when(lookup.findByDepartment(1L, pageable)).thenReturn(CompletableFuture.completedFuture(page));
+        assertSame(page, service.getEmployeesByDepartmentId(1L, pageable).toCompletableFuture().join());
         assertThrows(ResourceNotFoundException.class, () -> service.getEmployeesByDepartmentId(2L, pageable));
         verify(lookup, never()).findByDepartment(eq(2L), any());
     }

@@ -12,6 +12,7 @@ import com.demo.department.exception.ResourceNotFoundException;
 import com.demo.department.mapper.DepartmentMapper;
 import com.demo.department.repository.DepartmentRepository;
 import com.demo.department.service.DepartmentService;
+import java.util.concurrent.CompletionStage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -45,9 +46,9 @@ public class DepartmentServiceImpl implements DepartmentService {
     }
 
     @Override
-    public EmployeePageResponseDTO getEmployeesByDepartmentId(Long id, Pageable pageable) {
-        find(id);
-        return employeeLookup.findByDepartment(id, pageable);
+    public CompletionStage<EmployeePageResponseDTO> getEmployeesByDepartmentId(Long id, Pageable pageable) {
+        find(id); // Reject missing departments before starting asynchronous work.
+        return employeeLookup.findByDepartment(id, pageable); // Return the protected async lookup.
     }
 
     @Override

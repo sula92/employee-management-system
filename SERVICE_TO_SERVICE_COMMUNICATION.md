@@ -124,7 +124,15 @@ To try the fallback, stop Department Service and repeat one communication reques
 
 Employee creation and update validate `departmentId` by calling Department Service through Feign with a separate `departmentValidation` circuit breaker. If the department is missing, the request fails with 400; if validation cannot safely be performed, it fails with 503.
 
-For `GET /api/departments/{id}/employees`, Department Service checks that the department exists and calls `GET /api/employees/department/{id}` using its load-balanced RestTemplate and the `employeeLookup` circuit breaker. It forwards pagination and sorting, returns an empty page when there are no employees, and returns 503 if Employee Service is unavailable.
+For `GET /api/departments/{id}/employees`, Department Service checks the department exists, then returns an asynchronous response while a bounded worker pool performs the blocking, load-balanced RestTemplate call to `GET /api/employees/department/{id}`. The `employeeLookup` annotations apply these per-instance protections:
+
+- `@RateLimiter` allows 100 requests per one-second period and immediately returns 429 when exhausted.
+- `@CircuitBreaker` counts one final outcome per request; its fallback reports exhausted transient failures, a timeout or an open circuit as 503.
+- `@TimeLimiter` limits the complete asynchronous lookup to 20 seconds. This does not guarantee cancellation of blocking HTTP; the worker and bulkhead permit remain occupied until the call actually finishes.
+- `@Bulkhead` permits 10 concurrent lookups, including their retries, and immediately rejects excess work with 503. The dedicated executor has 20 threads and no queue; executor saturation also returns 503.
+- `@Retry` makes up to three attempts, 250 ms apart, for HTTP 5xx or connection failures. Downstream 4xx responses are neither retried nor counted as circuit failures and return 400. Invalid responses return 503 without retry.
+
+The HTTP client retains its 3-second connection and read timeouts; the overall time limit also includes retries. Pagination and sorting are forwarded, and an empty page is returned when there are no employees. Limits are local to each Department Service instance, not shared across instances.
 
 Before deleting a department, Department Service asks Employee Service whether employees reference it. It rejects deletion with 409 when employees exist and fails closed with 503 if the check is unavailable. This check is **not atomic across services**: an employee may be created or moved after the check but before deletion. A strict guarantee requires a distributed consistency strategy such as a coordinated workflow with durable state and reconciliation.
 

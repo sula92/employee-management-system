@@ -4,6 +4,11 @@ server:
 spring:
   application:
     name: department-service # This exact name is used by Eureka and the HTTP clients.
+  cloud:
+    circuitbreaker:
+      bulkhead:
+        resilience4j:
+          enabled: false # Do not add a bulkhead to existing programmatic circuit breakers.
   datasource:
     url: ${DEPARTMENT_DB_URL:jdbc:postgresql://localhost:5432/department_db}
     username: ${DEPARTMENT_DB_USERNAME:postgres}
@@ -28,6 +33,44 @@ eureka:
       defaultZone: http://localhost:8761/eureka/ # Registers with Eureka.
   instance:
     prefer-ip-address: true # Advertises the service IP to Eureka.
+
+resilience4j:
+  circuitbreaker:
+    circuit-breaker-aspect-order: 2 # Count the outcome of the timed lookup.
+    instances:
+      employeeLookup:
+        ignore-exceptions:
+          - org.springframework.web.client.HttpClientErrorException
+          - io.github.resilience4j.bulkhead.BulkheadFullException
+          - org.springframework.core.task.TaskRejectedException
+  retry:
+    retry-aspect-order: 2 # Keep retries inside the synchronous bulkhead.
+    instances:
+      employeeLookup:
+        max-attempts: 3
+        wait-duration: 250ms
+        retry-exceptions:
+          - org.springframework.web.client.HttpServerErrorException
+          - org.springframework.web.client.ResourceAccessException
+  bulkhead:
+    bulkhead-aspect-order: 1 # Hold the permit until the blocking lookup actually finishes.
+    instances:
+      employeeLookup:
+        max-concurrent-calls: 10 # Bound in-flight employee lookups.
+        max-wait-duration: 0 # Reject overload rather than blocking a worker.
+  ratelimiter:
+    rate-limiter-aspect-order: 1 # Check rate limits before the circuit breaker.
+    instances:
+      employeeLookup:
+        limit-for-period: 100 # Allow up to 100 lookup requests per instance per period.
+        limit-refresh-period: 1s # Refresh permits each second.
+        timeout-duration: 0 # Reject immediately when no permits remain.
+  timelimiter:
+    time-limiter-aspect-order: 3 # Apply the deadline inside the circuit breaker.
+    instances:
+      employeeLookup:
+        timeout-duration: 20s # Bound the async response including retries.
+        cancel-running-future: true # Request cancellation; blocking HTTP may still finish later.
 
 logging:
   file:
