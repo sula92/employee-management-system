@@ -1,0 +1,32 @@
+server:
+  port: 8080 # Exposes the single public entry point on port 8080.
+
+spring:
+  application:
+    name: api-gateway # Registers this gateway with this service name.
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: employee-service-route # Identifies the employee route.
+              uri: lb://employee-service # Uses Eureka and load balancing to locate Employee Service.
+              predicates:
+                - Path=/api/employees/** # Routes employee API paths to Employee Service.
+            - id: department-service-route # Identifies the department route.
+              uri: lb://department-service # Uses Eureka and load balancing to locate Department Service.
+              predicates:
+                - Path=/api/departments/** # Routes department API paths to Department Service.
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/ # Connects the gateway to Eureka.
+  instance:
+    prefer-ip-address: true # Registers the gateway using its IP address.
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway # Exposes health and gateway diagnostic endpoints.

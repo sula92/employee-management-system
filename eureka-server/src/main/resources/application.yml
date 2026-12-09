@@ -1,0 +1,19 @@
+server:
+  port: 8761 # Runs the Eureka dashboard on port 8761.
+
+spring:
+  application:
+    name: eureka-server # Gives this application a service name.
+
+eureka:
+  client:
+    register-with-eureka: false # The registry does not register itself as a client.
+    fetch-registry: false # The registry does not need to fetch its own registry.
+  server:
+    enable-self-preservation: false # Disables self-preservation for this local learning demo only.
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info # Exposes basic operational endpoints.

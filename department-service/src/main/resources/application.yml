@@ -1,0 +1,43 @@
+server:
+  port: 8082 # Runs Department Service on port 8082.
+
+spring:
+  application:
+    name: department-service # This exact name is used by Eureka and the HTTP clients.
+  datasource:
+    url: ${DEPARTMENT_DB_URL:jdbc:postgresql://localhost:5432/department_db}
+    username: ${DEPARTMENT_DB_USERNAME:postgres}
+    password: ${DEPARTMENT_DB_PASSWORD:postgres}
+    driver-class-name: ${DEPARTMENT_DB_DRIVER:org.postgresql.Driver}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      minimum-idle: ${DB_POOL_MIN_IDLE:${DB_POOL_SIZE:10}}
+      connection-timeout: 30000
+  jpa:
+    open-in-view: false
+    database-platform: ${DEPARTMENT_DB_DIALECT:org.hibernate.dialect.PostgreSQLDialect}
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        format_sql: true
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/ # Registers with Eureka.
+  instance:
+    prefer-ip-address: true # Advertises the service IP to Eureka.
+
+logging:
+  file:
+    path: logs # Tells Logback where to create the log file.
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info # Exposes application health information.
+  endpoint:
+    health:
+      show-details: never

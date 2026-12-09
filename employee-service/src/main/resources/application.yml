@@ -1,0 +1,88 @@
+server:
+  port: 8081 # Runs Employee Service on port 8081.
+
+spring:
+  application:
+    name: employee-service # Registers this exact service name with Eureka.
+  datasource:
+    url: ${EMPLOYEE_DB_URL:jdbc:postgresql://localhost:5432/employee_db}
+    username: ${EMPLOYEE_DB_USERNAME:postgres}
+    password: ${EMPLOYEE_DB_PASSWORD:postgres}
+    driver-class-name: ${EMPLOYEE_DB_DRIVER:org.postgresql.Driver}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      minimum-idle: ${DB_POOL_MIN_IDLE:${DB_POOL_SIZE:10}}
+      connection-timeout: 30000
+  jpa:
+    open-in-view: false
+    database-platform: ${EMPLOYEE_DB_DIALECT:org.hibernate.dialect.PostgreSQLDialect}
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        format_sql: true
+  cloud:
+    openfeign:
+      circuitbreaker:
+        enabled: false # Uses the explicit Spring Cloud CircuitBreaker wrapper in our service class.
+      client:
+        config:
+          default:
+            connectTimeout: 3000
+            readTimeout: 3000
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/ # Registers Employee Service with Eureka.
+  instance:
+    prefer-ip-address: true # Advertises the service IP address.
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      restTemplate:
+        sliding-window-type: COUNT_BASED # Evaluates a fixed number of recent calls.
+        sliding-window-size: 5 # Keeps the latest five calls in the window.
+        minimum-number-of-calls: 3 # Waits for at least three calls before calculating failure rate.
+        failure-rate-threshold: 50 # Opens the circuit when at least 50 percent of calls fail.
+        wait-duration-in-open-state: 10s # Waits ten seconds before allowing a test call.
+        permitted-number-of-calls-in-half-open-state: 2 # Allows two trial calls in half-open state.
+      webClient:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 5
+        minimum-number-of-calls: 3
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 2
+      feignClient:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 5
+        minimum-number-of-calls: 3
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 2
+      restClient:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 5
+        minimum-number-of-calls: 3
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 2
+      departmentValidation:
+        sliding-window-size: 5
+        minimum-number-of-calls: 3
+        wait-duration-in-open-state: 10s
+
+logging:
+  file:
+    path: logs # Stores the Employee Service log file in the local logs directory.
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info # Exposes basic operational endpoints.
+  endpoint:
+    health:
+      show-details: never
