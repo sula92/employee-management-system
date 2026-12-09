@@ -60,6 +60,7 @@ The gateway base URL is `http://localhost:8080`; direct service URLs use ports 8
 |---|---|---|
 | POST, GET | `/api/departments` | Create or list |
 | GET, PUT, DELETE | `/api/departments/{id}` | Get, update or delete |
+| GET | `/api/departments/{id}/employees` | Paginated employees in a department |
 | GET | `/api/departments/search?name=eng` | Case-insensitive name search |
 | POST, GET | `/api/employees` | Create or list |
 | GET, PUT, DELETE | `/api/employees/{id}` | Get, update or delete |
@@ -93,6 +94,8 @@ Example response:
 Email, department code and department name are unique. Employee creation/update validates the department using Feign, Eureka and a separate circuit breaker; a missing department yields 400 and an unavailable Department Service yields 503. Constraint races and optimistic-lock conflicts yield 409. `@Version` protects concurrent database writes, but the API does not expose a version/ETag and therefore does not detect stale edits submitted after a previous update has already completed. Validation errors and exceptions use Spring `ProblemDetail`; sensitive database details and stack traces are not returned.
 
 Before deletion, Department Service calls `GET /api/employees/department/{id}/exists` through service discovery. It returns 409 if employees exist and 503 if the check cannot be completed; it never deletes employees. **This is a best-effort cross-service check, not an atomic foreign key:** an employee can be created or moved after the check but before deletion. A production system requiring strict referential integrity needs a distributed consistency strategy (for example, coordinated deletion with a durable reservation/saga and reconciliation); this demo does not provide one.
+
+`GET /api/departments/{id}/employees` first checks the department exists, then uses service discovery to request the corresponding page from Employee Service. For example, `GET /api/departments/1/employees?page=0&size=10&sort=lastName,asc` returns `content`, `number`, `size`, `totalElements`, `totalPages`, `numberOfElements`, `first`, `last` and `empty`. A department with no employees returns an empty page; a missing department returns 404, a rejected downstream request returns 400, and an unavailable Employee Service returns 503.
 
 ## Communication and resilience
 

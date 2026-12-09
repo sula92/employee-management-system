@@ -15,6 +15,11 @@ import com.demo.employee.service.EmployeeService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
+import java.util.List;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableHandlerMethodArgumentResolver;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -27,6 +32,7 @@ class EmployeeControllerTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.standaloneSetup(new EmployeeController(employees, communication))
+                .setCustomArgumentResolvers(new PageableHandlerMethodArgumentResolver())
                 .setControllerAdvice(new GlobalExceptionHandler()).build();
     }
 
@@ -76,5 +82,20 @@ class EmployeeControllerTest {
                 .andExpect(jsonPath("$.communicationClient").value("feignClient"));
         mvc.perform(get("/api/employees/communication/rest-client/1")).andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.message").value("Department Service unavailable"));
+    }
+
+    @Test
+    void departmentLookupReturnsPageContract() throws Exception {
+        var pageable = PageRequest.of(0, 5, Sort.by("id"));
+        var employee = new EmployeeResponseDTO(7L, "Jane", "Doe", "jane@example.test", null, null, 2L, null, null);
+        when(employees.getEmployeesByDepartmentId(2L, pageable))
+                .thenReturn(new PageImpl<>(List.of(employee), pageable, 1));
+        mvc.perform(get("/api/employees/department/2").param("page", "0").param("size", "5")
+                        .param("sort", "id,asc"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content[0].departmentId").value(2))
+                .andExpect(jsonPath("$.number").value(0)).andExpect(jsonPath("$.size").value(5))
+                .andExpect(jsonPath("$.totalElements").value(1)).andExpect(jsonPath("$.totalPages").value(1))
+                .andExpect(jsonPath("$.numberOfElements").value(1)).andExpect(jsonPath("$.first").value(true))
+                .andExpect(jsonPath("$.last").value(true)).andExpect(jsonPath("$.empty").value(false));
     }
 }

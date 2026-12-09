@@ -2,6 +2,7 @@ package com.demo.department.controller;
 
 import com.demo.department.dto.request.DepartmentRequestDTO;
 import com.demo.department.dto.response.DepartmentResponseDTO;
+import com.demo.department.dto.response.EmployeePageResponseDTO;
 import com.demo.department.service.DepartmentService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -39,6 +40,13 @@ public class DepartmentController {
     public DepartmentResponseDTO get(@PathVariable Long id) {
         log.info("GET /api/departments/{}", id);
         return departments.getDepartmentById(id);
+    }
+
+    @GetMapping("/{id}/employees")
+    public EmployeePageResponseDTO employees(@PathVariable Long id,
+            @PageableDefault(size = 20, sort = "id") Pageable pageable) {
+        log.info("GET /api/departments/{}/employees", id);
+        return departments.getEmployeesByDepartmentId(id, pageable);
     }
 
     @PutMapping("/{id}")

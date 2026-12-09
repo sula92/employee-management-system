@@ -5,28 +5,35 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 import com.demo.department.client.EmployeePresenceClient;
+import com.demo.department.client.EmployeeLookupClient;
+import com.demo.department.dto.response.EmployeePageResponseDTO;
 import com.demo.department.dto.request.DepartmentRequestDTO;
 import com.demo.department.entity.Department;
 import com.demo.department.exception.DepartmentInUseException;
 import com.demo.department.exception.DuplicateResourceException;
+import com.demo.department.exception.ResourceNotFoundException;
 import com.demo.department.mapper.DepartmentMapper;
 import com.demo.department.repository.DepartmentRepository;
 import com.demo.department.service.impl.DepartmentServiceImpl;
 import java.util.Optional;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.modelmapper.ModelMapper;
+import org.springframework.data.domain.PageRequest;
 
 class DepartmentServiceImplTest {
     private DepartmentRepository repository;
     private EmployeePresenceClient presence;
+    private EmployeeLookupClient lookup;
     private DepartmentServiceImpl service;
 
     @BeforeEach
     void setUp() {
         repository = mock(DepartmentRepository.class);
         presence = mock(EmployeePresenceClient.class);
-        service = new DepartmentServiceImpl(repository, new DepartmentMapper(new ModelMapper()), presence);
+        lookup = mock(EmployeeLookupClient.class);
+        service = new DepartmentServiceImpl(repository, new DepartmentMapper(new ModelMapper()), presence, lookup);
     }
 
     private DepartmentRequestDTO request() {
@@ -60,5 +67,16 @@ class DepartmentServiceImplTest {
         when(presence.hasEmployees(1L)).thenReturn(true);
         assertThrows(DepartmentInUseException.class, () -> service.deleteDepartment(1L));
         verify(repository, never()).delete(any());
+    }
+
+    @Test
+    void looksUpEmployeesOnlyForExistingDepartment() {
+        var pageable = PageRequest.of(1, 5);
+        var page = new EmployeePageResponseDTO(List.of(), 1, 5, 0L, 0, 0, false, true, true);
+        when(repository.findById(1L)).thenReturn(Optional.of(new Department()));
+        when(lookup.findByDepartment(1L, pageable)).thenReturn(page);
+        assertSame(page, service.getEmployeesByDepartmentId(1L, pageable));
+        assertThrows(ResourceNotFoundException.class, () -> service.getEmployeesByDepartmentId(2L, pageable));
+        verify(lookup, never()).findByDepartment(eq(2L), any());
     }
 }

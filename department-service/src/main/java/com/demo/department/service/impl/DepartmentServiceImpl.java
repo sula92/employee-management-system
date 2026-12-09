@@ -1,8 +1,10 @@
 package com.demo.department.service.impl;
 
 import com.demo.department.client.EmployeePresenceClient;
+import com.demo.department.client.EmployeeLookupClient;
 import com.demo.department.dto.request.DepartmentRequestDTO;
 import com.demo.department.dto.response.DepartmentResponseDTO;
+import com.demo.department.dto.response.EmployeePageResponseDTO;
 import com.demo.department.entity.Department;
 import com.demo.department.exception.DepartmentInUseException;
 import com.demo.department.exception.DuplicateResourceException;
@@ -24,6 +26,7 @@ public class DepartmentServiceImpl implements DepartmentService {
     private final DepartmentRepository repository;
     private final DepartmentMapper mapper;
     private final EmployeePresenceClient employeePresence;
+    private final EmployeeLookupClient employeeLookup;
 
     @Override
     @Transactional
@@ -39,6 +42,12 @@ public class DepartmentServiceImpl implements DepartmentService {
     @Transactional(readOnly = true)
     public DepartmentResponseDTO getDepartmentById(Long id) {
         return mapper.toResponse(find(id));
+    }
+
+    @Override
+    public EmployeePageResponseDTO getEmployeesByDepartmentId(Long id, Pageable pageable) {
+        find(id);
+        return employeeLookup.findByDepartment(id, pageable);
     }
 
     @Override

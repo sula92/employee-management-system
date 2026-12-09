@@ -124,6 +124,8 @@ To try the fallback, stop Department Service and repeat one communication reques
 
 Employee creation and update validate `departmentId` by calling Department Service through Feign with a separate `departmentValidation` circuit breaker. If the department is missing, the request fails with 400; if validation cannot safely be performed, it fails with 503.
 
+For `GET /api/departments/{id}/employees`, Department Service checks that the department exists and calls `GET /api/employees/department/{id}` using its load-balanced RestTemplate and the `employeeLookup` circuit breaker. It forwards pagination and sorting, returns an empty page when there are no employees, and returns 503 if Employee Service is unavailable.
+
 Before deleting a department, Department Service asks Employee Service whether employees reference it. It rejects deletion with 409 when employees exist and fails closed with 503 if the check is unavailable. This check is **not atomic across services**: an employee may be created or moved after the check but before deletion. A strict guarantee requires a distributed consistency strategy such as a coordinated workflow with durable state and reconciliation.
 
 ## Design considerations
